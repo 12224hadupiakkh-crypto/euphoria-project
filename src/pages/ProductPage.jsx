@@ -210,7 +210,7 @@ export default function ProductPage() {
 
       try {
         const response = await fetch(
-          "http://localhost:8080/api/products"
+          "/api/products"
         );
 
         if (!response.ok) {
@@ -227,10 +227,10 @@ export default function ProductPage() {
         const [imagesResponse, variantsResponse] =
           await Promise.all([
             fetch(
-              `http://localhost:8080/api/products/${item.id}/images`
+              `/api/products/${item.id}/images`
             ),
             fetch(
-              `http://localhost:8080/api/products/${item.id}/variants`
+              `/api/products/${item.id}/variants`
             ),
           ]);
 
