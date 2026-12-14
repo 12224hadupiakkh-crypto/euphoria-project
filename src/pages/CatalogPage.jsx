@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams, Navigate } from "react-router-dom";
 import Header from "../components/Header";
@@ -16,48 +15,64 @@ export default function CatalogPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    const controller = new AbortController();
+
     async function loadProducts() {
+      setLoading(true);
+      setError("");
+
       try {
-        const response = await fetch("http://localhost:8080/api/products");
-
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
-        }
-
-        const data = await response.json();
-
-        const adaptedProducts = data.map((item) => {
-          const original = localProducts.find(
-            (p) => p.id === item.slug
-          );
-
-          const productCategory = categories.find(
-            (c, index) => index + 1 === item.categoryId
-          );
-
-          return {
-            ...original,
-            id: item.slug,
-            databaseId: item.id,
-            name: item.name,
-            price: Number(item.price),
-            category: productCategory?.slug ?? original?.category,
-            description: item.description,
-            img: item.imageUrl,
-            images: original?.images ?? [item.imageUrl],
-          };
+        const response = await fetch("/api/products", {
+          signal: controller.signal,
+          credentials: "include"
         });
 
-        setProducts(adaptedProducts);
+        if (!response.ok) {
+         throw new Error(`HTTP ${response.status}`);
+        }
+
+        const serverProducts = await response.json();
+
+        const mergedProducts = serverProducts
+          .filter((product) => product.isActive)
+          .map((serverProduct) => {
+            const localProduct = localProducts.find(
+              (product) => product.id === serverProduct.slug
+            );
+
+            return {
+              ...localProduct,
+              id: serverProduct.slug,
+              backendId: serverProduct.id,
+              name: serverProduct.name,
+              price: Number(serverProduct.price),
+              description: serverProduct.description,
+              img: serverProduct.imageUrl,
+              category: {
+                1: "hoodies",
+                2: "tops",
+                3: "shoes",
+                4: "accessories"
+              }[serverProduct.categoryId]
+            };
+          });
+
+        setProducts(mergedProducts);
       } catch (err) {
-        console.error("Помилка завантаження товарів:", err);
-        setError("Не вдалося завантажити товари з сервера.");
+        if (err.name !== "AbortError") {
+          console.error("Failed to load products:", err);
+          setError("Failed to load products from server.");
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     }
 
     loadProducts();
+
+    return () => controller.abort();
   }, []);
 
   const idsParam = searchParams.get("ids");
@@ -88,7 +103,6 @@ export default function CatalogPage() {
   return (
     <>
       <Header />
-
       <main className="catalog">
         <div className="breadcrumbs">
           <span>Home</span> / <span>{word}</span>
@@ -96,9 +110,7 @@ export default function CatalogPage() {
 
         <div className="catalog-header">
           <h1 className="catalog-title">Shop {word}</h1>
-          <span className="catalog-count">
-            {loading ? "Loading..." : `${list.length} items`}
-          </span>
+          <span className="catalog-count">{list.length} items</span>
         </div>
 
         <div className="catalog-bar">
@@ -106,10 +118,10 @@ export default function CatalogPage() {
           <FilterMenu />
         </div>
 
-        {error ? (
-          <p style={{ color: "#ff7777" }}>{error}</p>
-        ) : loading ? (
-          <p style={{ color: "#aaa" }}>Loading products...</p>
+        {loading ? (
+          <p>Loading products...</p>
+        ) : error ? (
+          <p style={{ color: "#aaa" }}>{error}</p>
         ) : (
           <div className="catalog-grid">
             {list.length > 0 ? (
@@ -118,7 +130,7 @@ export default function CatalogPage() {
               ))
             ) : (
               <p style={{ color: "#aaa" }}>
-                No products found for this look.
+                No products found.
               </p>
             )}
           </div>
