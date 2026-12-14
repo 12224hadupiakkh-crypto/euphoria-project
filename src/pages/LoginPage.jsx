@@ -30,36 +30,62 @@ export default function LoginPage() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
+
+const handleSubmit = async (e) => {
+  e.preventDefault();
+
+  setEmailError("");
+  setPasswordError("");
+
+  let hasError = false;
+
+  if (!email.trim()) {
+    setEmailError("Enter your email");
+    hasError = true;
+  } else if (!email.includes("@")) {
+    setEmailError("Enter a valid email");
+    hasError = true;
+  }
+
+  if (!password) {
+    setPasswordError("Enter your password");
+    hasError = true;
+  }
+
+  if (hasError) return;
+
+  try {
     
-    setEmailError("");
-    setPasswordError("");
+const response = await fetch("http://localhost:8080/api/auth/login", {
+  method: "POST",
+  credentials: "include",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    email: email.trim(),
+    password: password
+  })
+});
 
-    let hasError = false;
 
-    // Логіка для Email
-    if (!email) {
-      setEmailError("Enter your email");
-      hasError = true;
-    } else if (!email.includes("@")) {
-      setEmailError("Enter a valid email");
-      hasError = true;
+    if (response.status === 401) {
+      setPasswordError("Invalid email or password");
+      return;
     }
 
-    // Логіка для Password
-    if (!password) {
-      setPasswordError("Enter your password");
-      hasError = true;
-    } else if (password.length < 5) {
-      setPasswordError("Wrong password");
-      hasError = true;
+    if (!response.ok) {
+      throw new Error("Login failed");
     }
 
-    if (!hasError) {
-      alert("Login successful (simulation)");
-    }
-  };
+    const user = await response.json();
+
+    alert(`Welcome, ${user.firstName}!`);
+
+  } catch (error) {
+    console.error("Login error:", error);
+    setPasswordError("Server error. Please try again.");
+  }
+};
+
 
   // Функція для зняття помилки при введенні
   const handleEmailChange = (e) => {

@@ -11,6 +11,7 @@ import DeliveryPage from "./pages/DeliveryPage"; // Новий імпорт
 import ReturnsPage from "./pages/ReturnsPage";   // Новий імпорт
 import FaqPage from "./pages/FaqPage";           // Новий імпорт
 import ContactPage from "./pages/ContactPage";   // Новий імпорт
+import CheckoutPage from "./pages/CheckoutPage";
 
 export default function App() {
   return (
@@ -24,6 +25,7 @@ export default function App() {
         <Route path="/product/:id" element={<ProductPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/checkout" element={<CheckoutPage />} />
         
         {/* Нові сторінки */}
         <Route path="/delivery" element={<DeliveryPage />} />

@@ -2,7 +2,7 @@ import { useParams } from "react-router-dom";
 import { useState, useEffect } from "react";
 import Header from "../components/Header";
 import ProductCard from "../components/ProductCard";
-import { products } from "../data/products";
+import { products as localProducts } from "../data/products";
 import { addToCart } from "../store/cartStore";
 
 function Accordion({ title, children }) {
@@ -41,8 +41,9 @@ function ProductView({ product }) {
 
   const images = product.images?.length ? product.images : [product.img];
   const allImages = [...new Set([product.img, ...images])].filter(Boolean);
-  const recommended = products.filter((p) => p.id !== product.id).slice(0, 4);
-
+const recommended = localProducts
+  .filter((p) => p.id !== product.id)
+  .slice(0, 4);
   // Новий товар відкривається з початку сторінки.
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -52,14 +53,27 @@ function ProductView({ product }) {
     setSelectedSize(selectedSize === label ? null : label);
     setSizeError(false);
   };
-
   // Без вибраного розміру товар у кошик не додається.
   const handleAdd = () => {
     if (!selectedSize) {
       setSizeError(true);
       return;
     }
-    addToCart(product, selectedSize);
+    
+const selectedVariant = product.sizes.find(
+  (size) => size.label === selectedSize
+);
+
+if (!selectedVariant?.variantId) {
+  alert("Cannot find this product size");
+  return;
+}
+
+addToCart(
+  { ...product, variantId: selectedVariant.variantId },
+  selectedSize
+);
+
     setAdded(true);
     setTimeout(() => setAdded(false), 1500);
   };
@@ -178,16 +192,127 @@ function ProductView({ product }) {
   );
 }
 
+
 export default function ProductPage() {
   const { id } = useParams();
-  const product = products.find((p) => p.id === id);
 
-  if (!product) return <div style={{ padding: "2rem", textAlign: "center" }}>Product not found</div>;
+  const [product, setProduct] = useState(null);
+  const [allProducts, setAllProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadProduct() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await fetch(
+          "http://localhost:8080/api/products"
+        );
+
+        if (!response.ok) {
+          throw new Error("Cannot load products");
+        }
+
+        const data = await response.json();
+        const item = data.find((p) => p.slug === id);
+
+        if (!item) {
+          throw new Error("Product not found");
+        }
+
+        const [imagesResponse, variantsResponse] =
+          await Promise.all([
+            fetch(
+              `http://localhost:8080/api/products/${item.id}/images`
+            ),
+            fetch(
+              `http://localhost:8080/api/products/${item.id}/variants`
+            ),
+          ]);
+
+        if (!imagesResponse.ok || !variantsResponse.ok) {
+          throw new Error("Cannot load product details");
+        }
+
+        const imagesData = await imagesResponse.json();
+        const variantsData = await variantsResponse.json();
+
+        const original = localProducts.find(
+          (p) => p.id === item.slug
+        );
+
+        const adaptedProduct = {
+          ...original,
+          id: item.slug,
+          databaseId: item.id,
+          name: item.name,
+          price: Number(item.price),
+          description: item.description,
+          shortDescription:
+            original?.shortDescription ?? item.description,
+          details: original?.details ?? "",
+          img: item.imageUrl,
+          images: imagesData
+            .map((image) => image.imageUrl)
+            .filter(Boolean),
+          
+sizes: variantsData.map((variant) => ({
+  label: variant.size,
+  inStock: variant.stockQuantity > 0,
+  variantId: variant.id,
+})),
+
+        };
+
+        if (!cancelled) {
+          setProduct(adaptedProduct);
+          setAllProducts(data);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadProduct();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  if (loading) {
+    return (
+      <>
+        <Header />
+        <p style={{ padding: "2rem" }}>Loading product...</p>
+      </>
+    );
+  }
+
+  if (error || !product) {
+    return (
+      <>
+        <Header />
+        <p style={{ padding: "2rem" }}>
+          {error || "Product not found"}
+        </p>
+      </>
+    );
+  }
 
   return (
     <>
       <Header />
-      {/* Ключ оновлює вміст і запускає плавну появу для кожного товару. */}
       <ProductView key={id} product={product} />
     </>
   );
