@@ -55,7 +55,7 @@ const handleSubmit = async (e) => {
   try {
     const csrf = await getCsrfToken();
 
-    const response = await fetch("http://localhost:8080/api/orders", {
+    const response = await fetch("/api/orders", {
       method: "POST",
       credentials: "include",
       headers: {
