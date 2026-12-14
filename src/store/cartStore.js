@@ -28,14 +28,17 @@ function update(next) {
 export const itemKey = (item) => `${item.id}-${item.size}`;
 
 export function addToCart(product, size) {
-  const newItem = {
-    id: product.id,
-    name: product.name,
-    img: product.img,
-    price: Number(product.price),
-    size,
-    qty: 1,
-  };
+ 
+const newItem = {
+  id: product.id,
+  variantId: product.variantId,
+  name: product.name,
+  img: product.img,
+  price: Number(product.price),
+  size,
+  qty: 1,
+};
+
   const exists = items.some((item) => itemKey(item) === itemKey(newItem));
   update(
     exists
@@ -71,4 +74,11 @@ export function useCart() {
     },
     () => items
   );
+  
+}
+
+
+
+export function clearCart() {
+  update([]);
 }

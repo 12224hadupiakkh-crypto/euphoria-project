@@ -48,48 +48,88 @@ export default function RegisterPage() {
     }
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    
-    let newErrors = { firstName: "", lastName: "", email: "", password: "" };
-    let hasError = false;
 
-    // Логіка для First Name
-    if (!formData.firstName) {
-      newErrors.firstName = "Enter your first name";
-      hasError = true;
-    }
+const handleSubmit = async (e) => {
+  e.preventDefault();
 
-    // Логіка для Last Name
-    if (!formData.lastName) {
-      newErrors.lastName = "Enter your last name";
-      hasError = true;
-    }
-
-    // Логіка для Email
-    if (!formData.email) {
-      newErrors.email = "Enter your email";
-      hasError = true;
-    } else if (!formData.email.includes("@")) {
-      newErrors.email = "Enter a valid email";
-      hasError = true;
-    }
-
-    // Логіка для Password
-    if (!formData.password) {
-      newErrors.password = "Enter your password";
-      hasError = true;
-    } else if (formData.password.length < 5) {
-      newErrors.password = "Wrong password";
-      hasError = true;
-    }
-
-    setErrors(newErrors);
-
-    if (!hasError) {
-      alert("Account created successfully (simulation)");
-    }
+  const newErrors = {
+    firstName: "",
+    lastName: "",
+    email: "",
+    password: ""
   };
+
+  let hasError = false;
+
+  if (!formData.firstName.trim()) {
+    newErrors.firstName = "Enter your first name";
+    hasError = true;
+  }
+
+  if (!formData.lastName.trim()) {
+    newErrors.lastName = "Enter your last name";
+    hasError = true;
+  }
+
+  if (!formData.email.trim()) {
+    newErrors.email = "Enter your email";
+    hasError = true;
+  } else if (!formData.email.includes("@")) {
+    newErrors.email = "Enter a valid email";
+    hasError = true;
+  }
+
+  if (!formData.password) {
+    newErrors.password = "Enter your password";
+    hasError = true;
+  } else if (formData.password.length < 8) {
+    newErrors.password = "Password must be at least 8 characters";
+    hasError = true;
+  }
+
+  setErrors(newErrors);
+
+  if (hasError) return;
+
+  try {
+    const response = await fetch(
+      "http://localhost:8080/api/auth/register",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          firstName: formData.firstName.trim(),
+          lastName: formData.lastName.trim(),
+          email: formData.email.trim(),
+          password: formData.password
+        })
+      }
+    );
+
+    if (response.status === 409) {
+      setErrors((prev) => ({
+        ...prev,
+        email: "This email is already registered"
+      }));
+      return;
+    }
+
+    if (!response.ok) {
+      throw new Error("Registration failed");
+    }
+
+    const user = await response.json();
+
+    alert(`Account created successfully! Welcome, ${user.firstName}!`);
+
+  } catch (error) {
+    console.error("Registration error:", error);
+    alert("Registration failed. Please try again.");
+  }
+};
+
 
   return (
     <>
